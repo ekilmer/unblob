@@ -30,13 +30,15 @@ def fix_permission(path: Path):
         return
 
     mode = path.stat().st_mode
+    updated_mode = mode
 
     if path.is_file():
-        mode |= FILE_PERMISSION_MASK
+        updated_mode |= FILE_PERMISSION_MASK
     elif path.is_dir():
-        mode |= DIR_PERMISSION_MASK
+        updated_mode |= DIR_PERMISSION_MASK
 
-    path.chmod(mode)
+    if updated_mode != mode:
+        path.chmod(updated_mode)
 
 
 def is_recursive_link(path: Path) -> bool:

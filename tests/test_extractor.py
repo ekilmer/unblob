@@ -1,5 +1,6 @@
 import itertools
 from pathlib import Path, PosixPath
+from unittest import mock
 
 import pytest
 
@@ -50,6 +51,34 @@ def test_fix_permission(tmpdir: Path):
         assert (tmpfile.stat().st_mode & 0o777) == permission | FILE_PERMISSION_MASK
         tmpfile.unlink()
         tmpdir.rmdir()
+
+
+@pytest.mark.parametrize("file_mode", [0o644, 0o755], ids=["0644", "0755"])
+def test_fix_extracted_directory_skips_redundant_chmod(
+    tmp_path: Path, task_result: TaskResult, file_mode: int
+):
+    tmp_path.chmod(0o775)
+    file = tmp_path / "file.txt"
+    file.touch()
+    file.chmod(file_mode)
+
+    # A non-owner can read these files but may get EPERM even for a same-mode chmod.
+    with mock.patch("os.chmod") as chmod:
+        fix_extracted_directory(tmp_path, task_result)
+
+    chmod.assert_not_called()
+
+
+def test_fix_permission_propagates_required_chmod_failure(tmp_path: Path):
+    file = tmp_path / "file.txt"
+    file.touch()
+    file.chmod(0o600)
+
+    with (
+        mock.patch("os.chmod", side_effect=PermissionError),
+        pytest.raises(PermissionError),
+    ):
+        fix_permission(file)
 
 
 def test_fix_extracted_directory(tmpdir: Path, task_result: TaskResult):
